@@ -49,11 +49,21 @@ def predict():
         categorie
     ]]
 
-    prediction = model.predict(X)
-    produit = le_produit.inverse_transform(prediction)[0]
+      # 🔥 ICI LE CHANGEMENT IMPORTANT
+    proba = model.predict_proba(X)[0]
 
-    return jsonify({"produit_recommande": produit})
+    # Trier les probabilités décroissantes
+    top3_indices = proba.argsort()[-3:][::-1]
 
+    top3_produits = [
+        {
+            "produit": le_produit.inverse_transform([i])[0],
+            "score": float(proba[i])
+        }
+        for i in top3_indices
+    ]
+
+    return jsonify({"top_3_recommandations": top3_produits})
 
 if __name__ == "__main__":
     app.run(port=5000)
