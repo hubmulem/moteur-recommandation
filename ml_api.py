@@ -1,11 +1,24 @@
 
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, redirect, url_for, session
 import joblib
 import pandas as pd
+import sqlite3
+from datetime import datetime
 
 app = Flask(__name__)
+app.secret_key = "super_secret_key_bank_demo_2026"
 
-# Charger le modèle et les encodeurs
+# =========================
+# COMPTE CONSEILLER (DEMO)
+# =========================
+CONSEILLER = {
+    "username": "conseiller",
+    "password": "bank123"
+}
+
+# =========================
+# Charger le modèle et encodeurs
+# =========================
 model = joblib.load("modele_recommandation.pkl")
 le_profession = joblib.load("encoder_profession.pkl")
 le_categorie = joblib.load("encoder_categorie.pkl")
@@ -17,11 +30,63 @@ def normalize(text):
 
 
 # =========================
-# PAGE WEB PRINCIPALE
+# INIT DB
+# =========================
+def init_db():
+    conn = sqlite3.connect("banque.db")
+    cursor = conn.cursor()
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS simulations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_nom TEXT,
+        produit_recommande TEXT,
+        score TEXT,
+        feedback TEXT,
+        inscription INTEGER,
+        date_simulation TEXT
+    )
+    """)
+    conn.commit()
+    conn.close()
+
+
+# =========================
+# LOGIN CONSEILLER
+# =========================
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = request.form["username"]
+        password = request.form["password"]
+
+        if username == CONSEILLER["username"] and password == CONSEILLER["password"]:
+            session["user"] = username
+            return redirect(url_for("dashboard"))
+        else:
+            return render_template("login.html", error="Identifiants incorrects")
+
+    return render_template("login.html")
+
+
+# =========================
+# DASHBOARD CONSEILLER (protégé)
 # =========================
 @app.route("/")
-def home():
+@app.route("/dashboard")
+def dashboard():
+    if "user" not in session:
+        return redirect(url_for("login"))
+
     return render_template("index.html")
+
+
+# =========================
+# LOGOUT
+# =========================
+@app.route("/logout")
+def logout():
+    session.pop("user", None)
+    return redirect(url_for("login"))
 
 
 # =========================
@@ -35,10 +100,15 @@ def predict():
 
 
 # =========================
-# ROUTE WEB (FORMULAIRE)
+# ROUTE CLIENT - Formulaire et prédiction
 # =========================
-@app.route("/predict_web", methods=["POST"])
-def predict_web():
+@app.route("/client")
+def espace_client():
+    return render_template("client.html")
+
+
+@app.route("/client/predict", methods=["POST"])
+def client_predict():
     data = request.form.to_dict()
 
     # Convertir types numériques
@@ -50,7 +120,61 @@ def predict_web():
 
     result = process_prediction(data)
 
-    return render_template("index.html", recommendations=result)
+    # Sauvegarder en base
+    conn = sqlite3.connect("banque.db")
+    cursor = conn.cursor()
+    cursor.execute("""
+    INSERT INTO simulations (client_nom, produit_recommande, score, feedback, inscription, date_simulation)
+    VALUES (?, ?, ?, ?, ?, ?)
+    """, (
+        data["client_nom"],
+        result[0]["produit"],
+        result[0]["score"],
+        "",
+        0,
+        datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ))
+    conn.commit()
+    conn.close()
+
+    return render_template("client.html", recommendations=result, client_nom=data["client_nom"])
+
+
+# =========================
+# ROUTE CLIENT - Feedback et inscription
+# =========================
+@app.route("/client/feedback", methods=["POST"])
+def client_feedback():
+    conn = sqlite3.connect("banque.db")
+    cursor = conn.cursor()
+    cursor.execute("""
+    UPDATE simulations
+    SET feedback = ?, inscription = ?
+    WHERE id = (SELECT MAX(id) FROM simulations)
+    """, (
+        request.form["feedback"],
+        1 if request.form.get("inscription") == "oui" else 0
+    ))
+    conn.commit()
+    conn.close()
+    return redirect("/client")
+
+
+# =========================
+# ROUTE CONSEILLER - Visualisation
+# =========================
+@app.route("/conseiller")
+def espace_conseiller():
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    conn = sqlite3.connect("banque.db")
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM simulations ORDER BY date_simulation DESC")
+    data = cursor.fetchall()
+    conn.close()
+
+    return render_template("conseiller.html", simulations=data)
 
 
 # =========================
@@ -89,7 +213,7 @@ def process_prediction(data):
     top3_produits = [
         {
             "produit": le_produit.inverse_transform([i])[0],
-            "score": round(float(proba[i]), 3)
+            "score": str(round(float(proba[i]) * 100, 1)) + "%"
         }
         for i in top3_indices
     ]
@@ -97,5 +221,9 @@ def process_prediction(data):
     return top3_produits
 
 
+# =========================
+# LANCEMENT
+# =========================
 if __name__ == "__main__":
+    init_db()
     app.run(port=5000)

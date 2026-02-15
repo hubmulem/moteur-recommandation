@@ -1,0 +1,45 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Espace Conseiller - Banque IA</title>
+    <style>
+        body { font-family: Arial; background-color: #f4f6f9; padding: 30px; }
+        .container { background: white; padding: 25px; border-radius: 10px; width: 90%; margin: auto; box-shadow: 0px 4px 10px rgba(0,0,0,0.1); }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background-color: #007bff; color: white; }
+        a { text-decoration: none; color: #007bff; }
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Espace Conseiller - Visualisation</h2>
+    <p><a href="/dashboard">Retour Dashboard</a> | <a href="/logout">Déconnexion</a></p>
+
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Client</th>
+            <th>Produit</th>
+            <th>Score</th>
+            <th>Feedback</th>
+            <th>Inscription</th>
+            <th>Date</th>
+        </tr>
+        {% for s in simulations %}
+        <tr>
+            <td>{{ s[0] }}</td>
+            <td>{{ s[1] }}</td>
+            <td>{{ s[2] }}</td>
+            <td>{{ s[3] }}</td>
+            <td>{{ s[4] }}</td>
+            <td>{{ "Oui" if s[5]==1 else "Non" }}</td>
+            <td>{{ s[6] }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+</body>
+</html>
