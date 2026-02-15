@@ -1,0 +1,54 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Recommandation Bancaire IA</title>
+    <style>
+        body { font-family: Arial; background-color: #f4f6f9; padding: 40px; }
+        .container { background: white; padding: 20px; border-radius: 10px; width: 600px; margin: auto; }
+        input { width: 100%; padding: 6px; margin: 4px 0; }
+        button { background: #007bff; color: white; padding: 10px; border: none; width: 100%; margin-top: 10px; }
+        .result { margin-top: 20px; padding: 10px; background: #e9ecef; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Simulation Recommandation Client</h2>
+
+    <form method="POST" action="/predict_web">
+
+        <input name="age" placeholder="Age" required>
+        <input name="profession" placeholder="Profession" required>
+        <input name="revenu_mensuel" placeholder="Revenu mensuel" required>
+        <input name="solde_moyen" placeholder="Solde moyen" required>
+        <input name="nb_transactions" placeholder="Nombre transactions" required>
+        <input name="depenses_mensuelles" placeholder="Dépenses mensuelles" required>
+        <input name="nb_connexions" placeholder="Nombre connexions" required>
+        <input name="anciennete_annees" placeholder="Ancienneté (années)" required>
+        <input name="nb_produits_possedes" placeholder="Produits possédés" required>
+        <input name="clic_credit" placeholder="Clic crédit (0/1)" required>
+        <input name="clic_epargne" placeholder="Clic épargne (0/1)" required>
+        <input name="clic_carte" placeholder="Clic carte (0/1)" required>
+        <input name="decouvert_frequent" placeholder="Découvert fréquent (0/1)" required>
+        <input name="virement_regulier" placeholder="Virement régulier (0/1)" required>
+        <input name="gros_montant_recu" placeholder="Gros montant reçu (0/1)" required>
+        <input name="categorie_depense_dominante" placeholder="Catégorie dépense dominante" required>
+
+        <button type="submit">Obtenir recommandation</button>
+    </form>
+
+    {% if recommendations %}
+    <div class="result">
+        <h3>Top 3 recommandations :</h3>
+        <ul>
+            {% for r in recommendations %}
+                <li><strong>{{ r.produit }}</strong> — Score : {{ r.score }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+
+</body>
+</html>

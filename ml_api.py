@@ -1,6 +1,5 @@
 
-
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template
 import joblib
 import pandas as pd
 
@@ -14,22 +13,57 @@ le_produit = joblib.load("encoder_produit.pkl")
 
 
 def normalize(text):
-    """Normaliser le texte : enlever les espaces et capitaliser la première lettre"""
     return text.strip().capitalize()
 
 
+# =========================
+# PAGE WEB PRINCIPALE
+# =========================
+@app.route("/")
+def home():
+    return render_template("index.html")
+
+
+# =========================
+# API JSON (Postman)
+# =========================
 @app.route("/predict", methods=["POST"])
 def predict():
     data = request.json
+    result = process_prediction(data)
+    return jsonify({"top_3_recommandations": result})
 
-    # Encoder les champs texte
+
+# =========================
+# ROUTE WEB (FORMULAIRE)
+# =========================
+@app.route("/predict_web", methods=["POST"])
+def predict_web():
+    data = request.form.to_dict()
+
+    # Convertir types numériques
+    for key in data:
+        try:
+            data[key] = float(data[key])
+        except:
+            pass
+
+    result = process_prediction(data)
+
+    return render_template("index.html", recommendations=result)
+
+
+# =========================
+# LOGIQUE METIER ML
+# =========================
+def process_prediction(data):
+
     profession_input = normalize(data["profession"])
     categorie_input = normalize(data["categorie_depense_dominante"])
 
     profession = le_profession.transform([profession_input])[0]
     categorie = le_categorie.transform([categorie_input])[0]
 
-    # Construire le vecteur d'entrée
     X = [[
         data["age"],
         profession,
@@ -49,21 +83,19 @@ def predict():
         categorie
     ]]
 
-      # 🔥 ICI LE CHANGEMENT IMPORTANT
     proba = model.predict_proba(X)[0]
-
-    # Trier les probabilités décroissantes
     top3_indices = proba.argsort()[-3:][::-1]
 
     top3_produits = [
         {
             "produit": le_produit.inverse_transform([i])[0],
-            "score": float(proba[i])
+            "score": round(float(proba[i]), 3)
         }
         for i in top3_indices
     ]
 
-    return jsonify({"top_3_recommandations": top3_produits})
+    return top3_produits
+
 
 if __name__ == "__main__":
     app.run(port=5000)
